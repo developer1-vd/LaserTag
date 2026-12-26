@@ -17,6 +17,12 @@ install. It has solo vs bots and two players on one keyboard, and works with tou
 phones and tablets (left thumb moves, right thumb aims and fires). Online play needs the
 desktop app below, because browsers can't open the network connections it uses.
 
+<!-- Hidden until the Flatpak repository is live: add the FLATPAK_GPG_PRIVATE_KEY secret
+     (see BUILDING.md, "Your own Flatpak repository"), check that the site has /flatpak/, then
+     remove this comment's opening and closing lines and replace the Flatpak row in the table below with:
+
+| **Linux** (any distro, sandboxed) | `LaserTag-…-linux-x64.flatpak` | Prefer the [Flatpak repository](#install-on-linux-with-flatpak) above, which keeps the game updated. This single file is for offline installs: `flatpak install --user LaserTag-…-linux-x64.flatpak`. |
+
 ## Install on Linux with Flatpak
 
 Install Laser Tag from its own Flatpak repository and get updates with the rest of your apps:
@@ -30,6 +36,8 @@ Or open **[the Flatpak page](https://developer1-vd.github.io/LaserTag/flatpak/)*
 with `flatpak update`. This works on any distro with
 [Flatpak](https://flatpak.org/setup/). The runtime the game needs comes from Flathub.
 
+-->
+
 ## Download and play
 
 Ready-made apps with Java built in are attached to each release on the
@@ -42,7 +50,7 @@ installing.
 | **macOS** (Apple Silicon: M1 or newer) | `LaserTag-…-macos-arm64.dmg` | Open it and drag Laser Tag into Applications. |
 | **macOS** (Intel) | `LaserTag-…-macos-x64.dmg` | Same as above. |
 | **Linux** (Ubuntu, Debian, Mint, Pop!_OS…) | `lasertag_…_amd64.deb` | `sudo apt install ./lasertag_…_amd64.deb`, then find Laser Tag in your app menu. |
-| **Linux** (any distro, sandboxed) | `LaserTag-…-linux-x64.flatpak` | Prefer the [Flatpak repository](#install-on-linux-with-flatpak) above, which keeps the game updated. This single file is for offline installs: `flatpak install --user LaserTag-…-linux-x64.flatpak`. |
+| **Linux** (any distro, sandboxed) | `LaserTag-…-linux-x64.flatpak` | `flatpak install --user LaserTag-…-linux-x64.flatpak`, then find Laser Tag in your app menu, or run `flatpak run io.github.developer1_vd.LaserTag`. Needs [Flatpak](https://flatpak.org/setup/), which most distros include. |
 | **Linux** (any) | `LaserTag-…-linux-x64.tar.gz` | Extract it and run `LaserTag/bin/LaserTag`. |
 | Anything with Java 17+ | `LaserTag-….jar` | `java -jar LaserTag-….jar` |
 
