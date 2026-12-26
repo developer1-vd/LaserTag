@@ -68,6 +68,7 @@ final class MenuPanel extends RetroScreen {
     private final StringBuilder address = new StringBuilder();
     private int map, bots;
     private Difficulty difficulty;
+    private boolean powerups;
     private final BufferedImage[] previews = new BufferedImage[Arena.count()];
 
     MenuPanel(LaserTag app) {
@@ -83,6 +84,7 @@ final class MenuPanel extends RetroScreen {
         } catch (IllegalArgumentException e) {
             difficulty = Difficulty.NORMAL;
         }
+        powerups = prefs.getBoolean("powerups", true);
         RetroScreen.scanlines = prefs.getBoolean("crt", true);
         for (int i = 0; i < previews.length; i++) previews[i] = GamePanel.drawArena(new Arena(i), 150, 100);
         buildItems();
@@ -158,6 +160,8 @@ final class MenuPanel extends RetroScreen {
                 () -> "< " + bots + " >", d -> bots = Math.max(0, Math.min(Rules.MAX_PLAYERS - 1, bots + d))));
         items.add(choice("BOT SKILL", "HOW SHARP THE BOTS ARE.", () -> "< " + difficulty.label + " >",
                 d -> difficulty = Difficulty.values()[Math.floorMod(difficulty.ordinal() + d, Difficulty.values().length)]));
+        items.add(choice("POWER-UPS", "RAPID FIRE, SPEED, TRIPLE SHOT AND BARRIER PICKUPS. YOUR GAMES ONLY.",
+                () -> "< " + (powerups ? "ON" : "OFF") + " >", d -> powerups = !powerups));
         joinField = text("JOIN", "TYPE AN INTERNET CODE (XXXXX-XXXXX), IP ADDRESS OR HOSTNAME.", address, 40,
                 c -> c < 128 && Character.isLetterOrDigit(c) || c == '.' || c == '-' || c == ':');
         items.add(joinField);
@@ -291,6 +295,7 @@ final class MenuPanel extends RetroScreen {
         prefs.putInt("map", map);
         prefs.putInt("bots", bots);
         prefs.put("difficulty", difficulty.name());
+        prefs.putBoolean("powerups", powerups);
         prefs.put("address", address.toString().trim());
         prefs.putBoolean("crt", RetroScreen.scanlines);
         try {
@@ -309,6 +314,7 @@ final class MenuPanel extends RetroScreen {
     private void playSolo() {
         savePrefs();
         Session s = new OfflineSession(map, List.of(playerName()), Math.max(1, bots), difficulty);
+        s.world().powerupsEnabled = powerups;
         app.startGame(s, GamePanel.Controls.MOUSE);
     }
 
@@ -317,6 +323,7 @@ final class MenuPanel extends RetroScreen {
         String p1 = playerName();
         Session s = new OfflineSession(map, List.of(p1, p1.equals("Player 2") ? "Player 1" : "Player 2"),
                 Math.min(bots, Rules.MAX_PLAYERS - 2), difficulty);
+        s.world().powerupsEnabled = powerups;
         app.startGame(s, GamePanel.Controls.SPLIT_KEYBOARD);
     }
 
@@ -332,6 +339,7 @@ final class MenuPanel extends RetroScreen {
         try {
             GameServer server = new GameServer(p, map);
             Session s = new LocalSession(map, List.of(playerName()), bots, difficulty, server, playerName(), true);
+            s.world().powerupsEnabled = powerups;
             app.startGame(s, GamePanel.Controls.MOUSE);
         } catch (java.io.IOException e) {
             showError("Can't host on port " + p + ": " + e.getMessage());

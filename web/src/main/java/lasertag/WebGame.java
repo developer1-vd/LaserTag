@@ -49,11 +49,12 @@ public final class WebGame {
         Web.save("muted", on ? "1" : "0");
     }
 
-    void startGame(int map, int bots, Difficulty difficulty, boolean twoPlayers) {
+    void startGame(int map, int bots, Difficulty difficulty, boolean twoPlayers, boolean powerups) {
         split = twoPlayers;
         session = twoPlayers
                 ? new OfflineSession(map, Arrays.asList("Player 1", "Player 2"), Math.min(bots, Rules.MAX_PLAYERS - 2), difficulty)
                 : new OfflineSession(map, Arrays.asList("You"), Math.max(1, bots), difficulty);
+        session.world().powerupsEnabled = powerups;
         renderer = new GameRenderer(session, SFX);
     }
 

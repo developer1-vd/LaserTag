@@ -38,6 +38,8 @@ final class GameRenderer {
     private final List<Particle> particles = new ArrayList<>();
     private final Set<Integer> seenBeams = new HashSet<>();
     private final Map<Integer, Boolean> wasTagged = new HashMap<>();
+    /** Each player's power-ups last frame, to spot new pickups (works for online clients too). */
+    private final Map<Integer, String> lastPowers = new HashMap<>();
     private boolean wasRoundOver;
 
     GameRenderer(Session session, Sfx sfx) {
@@ -115,6 +117,19 @@ final class GameRenderer {
         }
         wasTagged.keySet().retainAll(world.players.keySet());
 
+        for (Player p : world.players.values()) {
+            String now = (p.power == null ? "-" : p.power.name()) + (p.barrier ? "+B" : "");
+            String before = lastPowers.put(p.id, now);
+            boolean gainedPower = p.power != null && (before == null || !before.startsWith(p.power.name()));
+            boolean gainedBarrier = p.barrier && (before == null || !before.endsWith("+B"));
+            if (before != null && (gainedPower || gainedBarrier)) {
+                PowerUp got = gainedPower ? p.power : PowerUp.BARRIER;
+                burst(p.x, p.y, Screen.rgb(got.color), 16, 180);
+                sfx.play(Sfx.PICKUP);
+            }
+        }
+        lastPowers.keySet().retainAll(world.players.keySet());
+
         if (world.roundOver && !wasRoundOver) sfx.play(Sfx.ROUND);
         wasRoundOver = world.roundOver;
     }
@@ -159,6 +174,7 @@ final class GameRenderer {
         s.fill(0, 0, W, H, BLACK);
         s.cached("arena" + world.arena.index, 0, TOP, W, H - TOP - BOTTOM,
                 img -> drawArena(img, world.arena, W, H - TOP - BOTTOM));
+        for (Pickup k : world.pickups) drawPickup(s, k);
         drawBeams(s, world);
         for (Player p : world.players.values()) drawPlayer(s, p);
         for (Particle p : particles) {
@@ -219,6 +235,24 @@ final class GameRenderer {
         drawSprite(s, x, y, c, Screen.darker(Screen.darker(c)));
         s.fill(x - 1, y - 1, 2, 2, WHITE);
 
+        if (p.power != null) {
+            // A ring of the power-up's colour spinning around the player.
+            int segs = 16, phase = (int) (clock * 24);
+            for (int i = 0; i < segs; i++) {
+                if ((i + phase) % 2 != 0) continue;
+                double a = i * Math.PI * 2 / segs;
+                s.fill(x + (int) Math.round(Math.cos(a) * 10), y + (int) Math.round(Math.sin(a) * 10), 2, 2,
+                        Screen.rgb(p.power.color));
+            }
+        }
+        if (p.barrier) {
+            int bc = Screen.rgb(PowerUp.BARRIER.color);
+            for (int i = 0; i < 32; i++) {
+                double a = i * Math.PI * 2 / 32;
+                s.fill(x + (int) Math.round(Math.cos(a) * 12), y + (int) Math.round(Math.sin(a) * 12), 1, 1, bc);
+            }
+        }
+
         if (p.shield > 0) {
             int segs = 12, phase = (int) (clock * 20);
             for (int i = 0; i < segs; i++) {
@@ -237,7 +271,23 @@ final class GameRenderer {
                 boolean full = p.energy >= (i + 1) * Rules.SHOT_COST;
                 s.fill(x - pips * 2 + i * 4, y + 8, 3, 2, full ? c : WALL);
             }
+            if (p.power != null) {
+                // Time left on the power-up, as a shrinking bar under the energy pips.
+                int width = (int) Math.round(15 * Math.max(0, p.powerTime) / Rules.POWER_TIME);
+                s.fill(x - 8, y + 11, width, 1, Screen.rgb(p.power.color));
+            }
         }
+    }
+
+    /** A box with the power-up's letter that bobs, and blinks in its last few seconds. */
+    private void drawPickup(Screen s, Pickup k) {
+        if (k.ttl < 4 && (int) (clock * 8) % 2 == 0) return;
+        int c = Screen.rgb(k.type.color);
+        int x = sx(k.x) - 5, y = sy(k.y) - 5 + (int) Math.round(Math.sin(clock * 5 + k.id) * 1.5);
+        s.fill(x - 1, y - 1, 13, 13, Screen.alpha(c, 70));
+        s.fill(x, y, 11, 11, BLACK);
+        s.outline(x, y, 11, 11, c);
+        Text.draw(s, Character.toString(k.type.letter), x + 3, y + 2, 1, WHITE);
     }
 
     private String localLabel(int id) {
@@ -386,7 +436,8 @@ final class GameRenderer {
     private void drawInfo(Screen s, GameWorld world) {
         List<Player> ranking = world.ranking();
         List<String> details = session.details();
-        int w = 400, h = 52 + ranking.size() * 10 + (details.isEmpty() ? 0 : 14 + details.size() * 10);
+        boolean powers = world.powerupsEnabled || !world.pickups.isEmpty();
+        int w = 400, h = 52 + ranking.size() * 10 + (details.isEmpty() ? 0 : 14 + details.size() * 10) + (powers ? 24 : 0);
         int x = (W - w) / 2, y = (H - h) / 2;
         drawPanel(s, x, y, w, h, CYAN);
         Text.drawCentered(s, "SCOREBOARD", W / 2, y + 10, 1, WHITE);
@@ -395,6 +446,19 @@ final class GameRenderer {
         for (String line : details) {
             Text.draw(s, line, x + 16, ty, 1, GREY);
             ty += 10;
+        }
+        if (powers) drawPowerLegend(s, x + 16, ty + 10);
+    }
+
+    /** "R RAPID FIRE  S SPEED BOOST ..." with each letter in its pickup colour. */
+    private static void drawPowerLegend(Screen s, int x, int y) {
+        Text.draw(s, "POWER-UPS:", x, y, 1, DIM);
+        int cx = x + Text.width("POWER-UPS: ", 1);
+        for (PowerUp p : PowerUp.values()) {
+            Text.draw(s, Character.toString(p.letter), cx, y, 1, Screen.rgb(p.color));
+            String name = p == PowerUp.SPEED ? "SPEED" : p == PowerUp.TRIPLE ? "TRIPLE" : p == PowerUp.RAPID ? "RAPID" : "BARRIER";
+            Text.draw(s, name, cx + 8, y, 1, GREY);
+            cx += 8 + Text.width(name, 1) + 10;
         }
     }
 

@@ -17,6 +17,19 @@ install. It has solo vs bots and two players on one keyboard, and works with tou
 phones and tablets (left thumb moves, right thumb aims and fires). Online play needs the
 desktop app below, because browsers can't open the network connections it uses.
 
+## Install on Linux with Flatpak
+
+Install Laser Tag from its own Flatpak repository and get updates with the rest of your apps:
+
+```bash
+flatpak install --user https://developer1-vd.github.io/LaserTag/flatpak/io.github.developer1_vd.LaserTag.flatpakref
+```
+
+Or open **[the Flatpak page](https://developer1-vd.github.io/LaserTag/flatpak/)** and click
+**Install**, which opens your software centre. New versions arrive through your updates, or
+with `flatpak update`. This works on any distro with
+[Flatpak](https://flatpak.org/setup/). The runtime the game needs comes from Flathub.
+
 ## Download and play
 
 Ready-made apps with Java built in are attached to each release on the
@@ -29,7 +42,7 @@ installing.
 | **macOS** (Apple Silicon: M1 or newer) | `LaserTag-…-macos-arm64.dmg` | Open it and drag Laser Tag into Applications. |
 | **macOS** (Intel) | `LaserTag-…-macos-x64.dmg` | Same as above. |
 | **Linux** (Ubuntu, Debian, Mint, Pop!_OS…) | `lasertag_…_amd64.deb` | `sudo apt install ./lasertag_…_amd64.deb`, then find Laser Tag in your app menu. |
-| **Linux** (any distro, sandboxed) | `LaserTag-…-linux-x64.flatpak` | `flatpak install --user LaserTag-…-linux-x64.flatpak`, then find Laser Tag in your app menu, or run `flatpak run io.github.developer1_vd.LaserTag`. Needs [Flatpak](https://flatpak.org/setup/), which most distros include. |
+| **Linux** (any distro, sandboxed) | `LaserTag-…-linux-x64.flatpak` | Prefer the [Flatpak repository](#install-on-linux-with-flatpak) above, which keeps the game updated. This single file is for offline installs: `flatpak install --user LaserTag-…-linux-x64.flatpak`. |
 | **Linux** (any) | `LaserTag-…-linux-x64.tar.gz` | Extract it and run `LaserTag/bin/LaserTag`. |
 | Anything with Java 17+ | `LaserTag-….jar` | `java -jar LaserTag-….jar` |
 
@@ -68,6 +81,24 @@ troubleshooting.
 - Lasers **ricochet off walls twice**, so you can bank shots around corners.
 - A tagged player is out for 2.5 s, then respawns with a short shield. Firing drops the shield.
 - A round ends when someone reaches **15 tags** or after **3 minutes**. The next round starts automatically.
+
+### Power-ups
+
+Every 7–12 seconds a power-up box appears somewhere in the arena (at most two at a time). Run
+over it to grab it. Boxes blink before they vanish after 20 seconds, and getting tagged loses
+whatever you're holding.
+
+| Box | Power-up | Effect |
+| --- | --- | --- |
+| **R** | Rapid Fire | Shoots more than twice as fast, and shots cost half the energy, for 8 seconds |
+| **S** | Speed Boost | Moves 45% faster for 8 seconds |
+| **3** | Triple Shot | Fires three beams in a spread for the cost of one, for 8 seconds |
+| **B** | Barrier | Blocks the next tag. Lasts until it's hit, or 15 seconds |
+
+A coloured ring spins around a player who has a power-up, and a blue dotted ring shows a
+barrier. Your own time left shows as a bar under your energy. Hold `Tab` in a match to see
+the list. Bots go for power-ups too. Turn them off with **POWER-UPS** in the menu; when you
+host, your setting applies to everyone in the match.
 
 ### Controls
 

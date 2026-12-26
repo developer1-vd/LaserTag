@@ -210,6 +210,7 @@
       case 2: [523, 659, 784, 1047].forEach(function (f, i) { tone("square", f, f, 0.12, 0.05, i * 0.12); }); break;
       case 3: tone("square", 880, 880, 0.04, 0.04); break;                 // menu blip
       case 4: tone("square", 660, 1320, 0.1, 0.05); break;                 // select
+      case 5: [784, 988, 1175, 1568].forEach(function (f, i) { tone("square", f, f, 0.045, 0.05, i * 0.045); }); break; // power-up
     }
   };
   LT.setMuted = function (m) { muted = m; };

@@ -12,6 +12,13 @@ final class Player {
     boolean tagged;
     int score, timesTagged;
 
+    /** The active timed power-up (rapid fire, speed or triple shot), or null. */
+    PowerUp power;
+    double powerTime;
+    /** A barrier pickup that blocks the next tag, until barrierTime runs out. */
+    boolean barrier;
+    double barrierTime;
+
     /** Smoothed position/angle used for drawing (equal to the real values on the host). */
     double rx, ry, ra;
 
@@ -20,6 +27,13 @@ final class Player {
         this.name = name;
         this.color = color;
         this.bot = bot;
+    }
+
+    void clearPowers() {
+        power = null;
+        powerTime = 0;
+        barrier = false;
+        barrierTime = 0;
     }
 
     void snapRender() {

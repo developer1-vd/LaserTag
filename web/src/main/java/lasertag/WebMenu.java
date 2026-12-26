@@ -34,6 +34,7 @@ final class WebMenu {
     private final List<Item> items = new ArrayList<>();
     private int selected, map, bots;
     private Difficulty difficulty;
+    private boolean powerups;
     private double clock;
     private double lastMouseX = -1, lastMouseY = -1;
 
@@ -42,6 +43,7 @@ final class WebMenu {
         map = Math.floorMod(Web.loadInt("map", 0), Arena.count());
         bots = Math.max(0, Math.min(Rules.MAX_PLAYERS - 1, Web.loadInt("bots", 3)));
         difficulty = Difficulty.values()[Math.floorMod(Web.loadInt("difficulty", 1), Difficulty.values().length)];
+        powerups = !"0".equals(Web.load("powerups"));
 
         boolean touch = Web.coarsePointer();
         action("SOLO VS BOTS", touch ? "LEFT THUMB MOVES, RIGHT THUMB AIMS AND FIRES."
@@ -55,6 +57,8 @@ final class WebMenu {
                 d -> bots = Math.max(0, Math.min(Rules.MAX_PLAYERS - 1, bots + d)));
         choice("BOT SKILL", "HOW SHARP THE BOTS ARE.", () -> "< " + difficulty.label + " >",
                 d -> difficulty = Difficulty.values()[Math.floorMod(difficulty.ordinal() + d, Difficulty.values().length)]);
+        choice("POWER-UPS", "RAPID FIRE, SPEED, TRIPLE SHOT AND BARRIER PICKUPS.",
+                () -> "< " + (powerups ? "ON" : "OFF") + " >", d -> powerups = !powerups);
         choice("SOUND", "SOUND EFFECTS ON OR OFF (ALSO M IN GAME).", () -> "< " + (game.muted ? "OFF" : "ON") + " >",
                 d -> game.setMuted(!game.muted));
         choice("CRT", "SCANLINES ON OR OFF (ALSO C IN GAME).", () -> "< " + (game.scanlines ? "ON" : "OFF") + " >",
@@ -84,7 +88,8 @@ final class WebMenu {
         Web.save("map", Integer.toString(map));
         Web.save("bots", Integer.toString(bots));
         Web.save("difficulty", Integer.toString(difficulty.ordinal()));
-        game.startGame(map, bots, difficulty, twoPlayers);
+        Web.save("powerups", powerups ? "1" : "0");
+        game.startGame(map, bots, difficulty, twoPlayers, powerups);
     }
 
     // ---------------------------------------------------------------- input

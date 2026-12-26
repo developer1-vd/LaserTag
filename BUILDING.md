@@ -304,57 +304,64 @@ If you change the icon in `AppIcon.java`, regenerate
 `packaging/linux/io.github.developer1_vd.LaserTag.png` from `AppIcon.image(256)`. A test
 fails if the two differ.
 
-### Publishing on Flathub
+### Your own Flatpak repository (on GitHub Pages)
 
-Flathub builds apps from its own copy of the manifest, which lives in a repository under the
-[Flathub organisation](https://github.com/flathub). That copy is the same as
-`packaging/flatpak/io.github.developer1_vd.LaserTag.yml`, except that its `sources` point at
-a tagged release of this repository instead of the local folder:
+Besides the single `.flatpak` file on each release, the game is published in its own signed
+Flatpak repository on the GitHub Pages site, so people get updates through
+`flatpak update` and their software centre:
 
-```yaml
-    sources:
-      - type: git
-        url: https://github.com/developer1-vd/LaserTag.git
-        tag: v1.1.0
-        commit: <the full commit hash that v1.1.0 points to>
-        x-checker-data:
-          type: git
-          tag-pattern: ^v([\d.]+)$
-```
+| Address | What it is |
+| --- | --- |
+| `https://developer1-vd.github.io/LaserTag/flatpak/` | A page with install instructions |
+| `…/flatpak/io.github.developer1_vd.LaserTag.flatpakref` | Installs the game and adds the repository in one step |
+| `…/flatpak/lasertag.flatpakrepo` | Adds the repository only (`flatpak remote-add --user lasertag URL`) |
+| `…/flatpak/repo/` | The OSTree repository itself, branch `stable` |
 
-Submitting for the first time:
+The *Web version* workflow (`.github/workflows/pages.yml`) rebuilds it on every push to
+`main`, using `packaging/flatpak/publish-repo.sh`. So the repository always has the latest
+`main`, the same as the web version.
 
-1. Publish the release on GitHub (step 7) so the tag exists. Check that the screenshot links
-   in the metainfo file open.
-2. Fork [flathub/flathub](https://github.com/flathub/flathub) and make a branch from its
-   `new-pr` branch.
-3. Add the Flathub manifest as `io.github.developer1_vd.LaserTag.yml` at the top of the
-   branch, and open a pull request against `new-pr`, following
-   [Flathub's submission guide](https://docs.flathub.org/docs/for-app-authors/submission).
-4. Reviewers comment on the pull request. Once it's accepted, Flathub creates the repository
-   `flathub/io.github.developer1_vd.LaserTag` and gives you write access to it.
+**Signing.** The repository is signed with a GPG key, so Flatpak can check that updates
+really come from you. The public key is `packaging/flatpak/repo-signing-key.asc`, and the
+private key must be stored as a repository secret:
 
-For later versions, publish a new release here and add a `<release>` entry to the metainfo
-file. Then update `tag` and `commit` in the Flathub repository's manifest. Flathub's update
-bot reads `x-checker-data` and can open that pull request for you.
+1. In the repository go to **Settings → Secrets and variables → Actions → New repository
+   secret**.
+2. Name it `FLATPAK_GPG_PRIVATE_KEY` and paste the whole private key, including the
+   `-----BEGIN PGP PRIVATE KEY BLOCK-----` and `END` lines.
 
-Before submitting, check the manifest and a build with Flathub's linter:
+Without the secret, the workflow still publishes the web version and leaves out the Flatpak
+repository. If the secret doesn't match the public key in the repository, the workflow
+stops, so a wrong key can't reach users.
 
-```bash
-flatpak install --user flathub org.flatpak.Builder
-```
+Keep a private copy of the key somewhere safe. If it's lost, installed copies can't verify
+new updates: you'd publish a new key and everyone would reinstall from the new `.flatpakref`.
+To replace the key, generate one (for example
+`gpg --quick-gen-key "Laser Tag Flatpak repository" rsa4096 sign 0`), export its public half
+over `repo-signing-key.asc` with `gpg --armor --export KEYID`, and update the secret with
+`gpg --armor --export-secret-keys KEYID`.
 
-```bash
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest packaging/flatpak/io.github.developer1_vd.LaserTag.yml
-```
+To build the repository locally, for example to test it, run this from the project folder.
+It needs a GPG key that you can sign with:
 
 ```bash
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo flatpak-repo
+packaging/flatpak/publish-repo.sh web/target/site http://localhost:8000 YOUR_KEY_ID
 ```
 
-A local build reports `appstream-external-screenshot-url` and
-`appstream-remote-icon-not-mirrored`, because Flathub mirrors the screenshots and icons on
-its own build servers. Any other error needs fixing before you submit.
+Then serve `web/target/site` with `python3 -m http.server 8000 --directory web/target/site`
+and install from `http://localhost:8000/flatpak/io.github.developer1_vd.LaserTag.flatpakref`.
+
+### Flathub
+
+Laser Tag is not on Flathub. Flathub's
+[Generative AI policy](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy)
+says Flathub manifests must not contain AI-generated or AI-assisted content, and AI tools must
+not open submission pull requests or write their text. It also requires submitters to
+disclose AI-generated code and packaging, and reviewers decide whether to accept it. Much
+of this project, including its Flatpak packaging, was written with an AI assistant. A
+Flathub submission would therefore need a manifest written by a person, a pull request
+opened and written by a person, and that disclosure, and reviewers might still decline it.
+The self-hosted repository above has no such restrictions.
 
 ## 10. Troubleshooting
 
