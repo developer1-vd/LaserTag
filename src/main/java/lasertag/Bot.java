@@ -115,6 +115,17 @@ final class Bot {
     }
 
     private double[] pickGoal(GameWorld world, Player me) {
+        // A nearby power-up beats chasing a lost target.
+        Pickup nearest = null;
+        double nearestD = 450;
+        for (Pickup k : world.pickups) {
+            double d = Math.hypot(k.x - me.x, k.y - me.y);
+            if (d < nearestD) {
+                nearestD = d;
+                nearest = k;
+            }
+        }
+        if (nearest != null) return new double[] {nearest.x, nearest.y};
         if (lastSeen != null) return lastSeen;
         if (rng.nextDouble() < 0.3) return world.arena.randomOpenCell(rng);
         // Hunt the nearest active opponent.

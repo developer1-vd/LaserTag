@@ -31,13 +31,17 @@ final class GameWorld {
     final Map<Integer, Player> players = new LinkedHashMap<>();
     final List<Beam> beams = new ArrayList<>();
     final List<FeedItem> feed = new ArrayList<>();
+    final List<Pickup> pickups = new ArrayList<>();
+    /** Whether power-up pickups appear in this match. */
+    boolean powerupsEnabled = true;
     boolean roundOver;
     double timeLeft = Rules.ROUND_TIME;
     double overTimer;
     int round = 1;
 
-    private int nextPlayerId = 1, nextBeamId = 1;
+    private int nextPlayerId = 1, nextBeamId = 1, nextPickupId = 1;
     private final Random rng = new Random();
+    private double pickupTimer = nextPickupDelay();
 
     GameWorld(Arena arena) {
         this.arena = arena;
@@ -108,6 +112,69 @@ final class GameWorld {
         p.snapRender();
     }
 
+    // ---------------------------------------------------------------- power-ups
+
+    private double nextPickupDelay() {
+        return Rules.PICKUP_SPAWN_MIN + rng.nextDouble() * (Rules.PICKUP_SPAWN_MAX - Rules.PICKUP_SPAWN_MIN);
+    }
+
+    /** Puts a pickup in the arena; returns it. */
+    Pickup addPickup(PowerUp type, double x, double y) {
+        Pickup p = new Pickup(nextPickupId++, type, x, y);
+        pickups.add(p);
+        return p;
+    }
+
+    /** Drops a random pickup on an open cell that is not too close to a player or another pickup. */
+    private void spawnRandomPickup() {
+        for (int attempt = 0; attempt < 40; attempt++) {
+            double[] c = arena.randomOpenCell(rng);
+            boolean clear = true;
+            for (Player p : players.values()) {
+                if (!p.tagged && Math.hypot(p.x - c[0], p.y - c[1]) < 120) clear = false;
+            }
+            for (Pickup k : pickups) {
+                if (Math.hypot(k.x - c[0], k.y - c[1]) < 200) clear = false;
+            }
+            if (clear) {
+                PowerUp[] types = PowerUp.values();
+                addPickup(types[rng.nextInt(types.length)], c[0], c[1]);
+                return;
+            }
+        }
+    }
+
+    private void updatePickups(double dt) {
+        if (powerupsEnabled && pickups.size() < Rules.MAX_PICKUPS && (pickupTimer -= dt) <= 0) {
+            pickupTimer = nextPickupDelay();
+            spawnRandomPickup();
+        }
+        for (Iterator<Pickup> it = pickups.iterator(); it.hasNext(); ) {
+            Pickup k = it.next();
+            if ((k.ttl -= dt) <= 0) {
+                it.remove();
+                continue;
+            }
+            for (Player p : players.values()) {
+                if (p.tagged || Math.hypot(p.x - k.x, p.y - k.y) > Rules.PLAYER_RADIUS + Rules.PICKUP_RADIUS) continue;
+                collect(p, k.type);
+                it.remove();
+                break;
+            }
+        }
+    }
+
+    private void collect(Player p, PowerUp type) {
+        if (type == PowerUp.BARRIER) {
+            p.barrier = true;
+            p.barrierTime = Rules.BARRIER_TIME;
+        } else {
+            p.power = type;
+            p.powerTime = Rules.POWER_TIME;
+        }
+        addFeed(p.name + " got " + type.label);
+    }
+
     void addFeed(String text) {
         feed.add(new FeedItem(text, 5));
         while (feed.size() > 6) feed.remove(0);
@@ -132,6 +199,8 @@ final class GameWorld {
             Input in = inputs.getOrDefault(p.id, Input.NONE);
             p.cooldown -= dt;
             p.shield = Math.max(0, p.shield - dt);
+            if (p.power != null && (p.powerTime -= dt) <= 0) p.power = null;
+            if (p.barrier && (p.barrierTime -= dt) <= 0) p.barrier = false;
             p.energy = Math.min(Rules.MAX_ENERGY, p.energy + Rules.ENERGY_REGEN * dt);
 
             double mx = in.mx, my = in.my, len = Math.hypot(mx, my);
@@ -139,27 +208,41 @@ final class GameWorld {
                 mx /= len;
                 my /= len;
             }
-            p.x += mx * Rules.PLAYER_SPEED * dt;
-            p.y += my * Rules.PLAYER_SPEED * dt;
+            double speed = Rules.PLAYER_SPEED * (p.power == PowerUp.SPEED ? Rules.SPEED_BOOST : 1);
+            p.x += mx * speed * dt;
+            p.y += my * speed * dt;
             arena.collide(p);
 
             if (!Double.isNaN(in.aim)) p.angle = in.aim;
             else if (len > 0.1) p.angle = turnToward(p.angle, Math.atan2(my, mx), Rules.TURN_RATE * dt);
 
-            if (in.fire && p.cooldown <= 0 && p.energy >= Rules.SHOT_COST) fire(p);
+            if (in.fire && p.cooldown <= 0 && p.energy >= shotCost(p)) fire(p);
         }
         separatePlayers();
+        updatePickups(dt);
         for (Player p : players.values()) p.snapRender();
 
         boolean limitReached = players.values().stream().anyMatch(p -> p.score >= Rules.SCORE_LIMIT);
         if (timeLeft <= 0 || limitReached) endRound();
     }
 
+    static double shotCost(Player p) {
+        return p.power == PowerUp.RAPID ? Rules.SHOT_COST / 2 : Rules.SHOT_COST;
+    }
+
     private void fire(Player p) {
-        p.cooldown = Rules.FIRE_COOLDOWN;
-        p.energy -= Rules.SHOT_COST;
+        p.cooldown = p.power == PowerUp.RAPID ? Rules.RAPID_COOLDOWN : Rules.FIRE_COOLDOWN;
+        p.energy -= shotCost(p);
         p.shield = 0; // shooting drops your spawn protection
-        double dx = Math.cos(p.angle), dy = Math.sin(p.angle);
+        if (p.power == PowerUp.TRIPLE) {
+            fireBeam(p, p.angle - Rules.TRIPLE_SPREAD);
+            fireBeam(p, p.angle + Rules.TRIPLE_SPREAD);
+        }
+        fireBeam(p, p.angle);
+    }
+
+    private void fireBeam(Player p, double angle) {
+        double dx = Math.cos(angle), dy = Math.sin(angle);
         double x = p.x, y = p.y;
         Beam beam = new Beam(nextBeamId++, p.id);
         double muzzle = Math.min(Rules.PLAYER_RADIUS + 4, arena.castRay(x, y, dx, dy, 40)[0] - 1);
@@ -180,7 +263,13 @@ final class GameWorld {
             }
             if (victim != null) {
                 beam.add(x + dx * victimT, y + dy * victimT);
-                if (victim.shield <= 0) tag(p, victim, bounce > 0);
+                if (victim.shield > 0) break;
+                if (victim.barrier) {
+                    victim.barrier = false;
+                    addFeed(victim.name + "'s barrier blocked " + p.name);
+                } else {
+                    tag(p, victim, bounce > 0);
+                }
                 break;
             }
             beam.add(x + dx * wall[0], y + dy * wall[0]);
@@ -198,6 +287,7 @@ final class GameWorld {
     private void tag(Player shooter, Player victim, boolean ricochet) {
         victim.tagged = true;
         victim.respawnTimer = Rules.TAGGED_TIME;
+        victim.clearPowers();
         victim.timesTagged++;
         shooter.score++;
         addFeed(shooter.name + " tagged " + victim.name + (ricochet ? " (ricochet!)" : ""));
@@ -257,10 +347,13 @@ final class GameWorld {
         roundOver = false;
         timeLeft = Rules.ROUND_TIME;
         beams.clear();
+        pickups.clear();
+        pickupTimer = nextPickupDelay();
         for (Player p : players.values()) {
             p.score = 0;
             p.timesTagged = 0;
             p.tagged = false;
+            p.clearPowers();
         }
         for (Player p : players.values()) spawn(p);
         addFeed("Round " + round + " - go!");
@@ -315,7 +408,14 @@ final class GameWorld {
                     .append(' ').append(Math.round(p.angle * 1000)).append(' ').append(Math.round(p.energy))
                     .append(' ').append(p.tagged ? 1 : 0).append(' ').append(Math.round(p.respawnTimer * 10))
                     .append(' ').append(Math.round(p.shield * 10)).append(' ').append(p.score)
-                    .append(' ').append(p.timesTagged).append(' ').append(enc(p.name));
+                    .append(' ').append(p.timesTagged)
+                    .append(' ').append(p.power == null ? -1 : p.power.ordinal()).append(' ').append(Math.round(p.powerTime * 10))
+                    .append(' ').append(p.barrier ? 1 : 0).append(' ').append(enc(p.name));
+        }
+        sb.append(' ').append(pickups.size());
+        for (Pickup k : pickups) {
+            sb.append(' ').append(k.id).append(' ').append(k.type.ordinal()).append(' ').append(Math.round(k.x))
+                    .append(' ').append(Math.round(k.y)).append(' ').append(Math.round(k.ttl * 10));
         }
         sb.append(' ').append(beams.size());
         for (Beam b : beams) {
@@ -357,10 +457,23 @@ final class GameWorld {
             p.shield = t.nextInt() / 10.0;
             p.score = t.nextInt();
             p.timesTagged = t.nextInt();
+            p.power = PowerUp.byOrdinal(t.nextInt());
+            p.powerTime = t.nextInt() / 10.0;
+            p.barrier = t.nextInt() == 1;
             p.name = dec(t.next());
             if (fresh || Math.hypot(p.x - p.rx, p.y - p.ry) > 120) p.snapRender();
         }
         players.keySet().retainAll(present);
+
+        pickups.clear();
+        int nk = t.nextInt();
+        for (int i = 0; i < nk; i++) {
+            int id = t.nextInt();
+            PowerUp type = PowerUp.byOrdinal(t.nextInt());
+            Pickup k = new Pickup(id, type == null ? PowerUp.RAPID : type, t.nextInt(), t.nextInt());
+            k.ttl = t.nextInt() / 10.0;
+            pickups.add(k);
+        }
 
         beams.clear();
         int nb = t.nextInt();

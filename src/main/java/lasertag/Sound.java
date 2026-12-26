@@ -12,7 +12,7 @@ final class Sound {
     private static volatile Clip[][] pools;
     static volatile boolean muted;
 
-    static final int ZAP = Sfx.ZAP, TAG = Sfx.TAG, ROUND = Sfx.ROUND, BLIP = Sfx.BLIP, SELECT = Sfx.SELECT;
+    static final int ZAP = Sfx.ZAP, TAG = Sfx.TAG, ROUND = Sfx.ROUND, BLIP = Sfx.BLIP, SELECT = Sfx.SELECT, PICKUP = Sfx.PICKUP;
 
     /** The desktop sound player as an {@link Sfx}, for the shared renderer. */
     static final Sfx SFX = Sound::play;
@@ -27,6 +27,7 @@ final class Sound {
                     pool(chime(), 1),
                     pool(sweep(880, 880, 0.04, 0.15, true), 3),
                     pool(sweep(660, 1320, 0.10, 0.18, true), 2),
+                    pool(arpeggio(), 2),
                 };
             } catch (Exception | LinkageError e) {
                 pools = null;
@@ -87,6 +88,20 @@ final class Sound {
                 value = (lfsr & 1) == 0 ? 1 : -1;
             }
             out[i] = (byte) (value * volume * (1 - k) * 127);
+        }
+        return out;
+    }
+
+    /** A quick rising square-wave arpeggio for picking up a power-up. */
+    private static byte[] arpeggio() {
+        double[] notes = {784, 988, 1175, 1568};
+        int per = (int) (RATE * 0.045);
+        byte[] out = new byte[per * notes.length];
+        for (int j = 0; j < notes.length; j++) {
+            for (int i = 0; i < per; i++) {
+                double env = 1 - 0.5 * i / (double) per;
+                out[j * per + i] = (byte) (Math.signum(Math.sin(2 * Math.PI * notes[j] * i / RATE)) * 0.15 * env * 127);
+            }
         }
         return out;
     }
